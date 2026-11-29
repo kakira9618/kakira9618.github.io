@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>パラメータは多いほど偉いのか？ 〜統計検定1級の問題から考える「蒸留」〜</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* デザイントークン: 配色はここにまとめて調整する */
+:root {
+  --paper: #ffffff;      /* スライド背景 */
+  --paper-soft: #f3f3f3; /* テーブル偶数行など */
+  --ink: #242424;        /* 基本文字色 */
+  --muted: #515151;      /* 補足文字色 */
+  --charcoal: #303030;   /* ダーク面 (タイトル・強調スライド背景) */
+  --orange: #f46524;     /* メインアクセント */
+  --orange-deep: #ed561b;
+  --teal: #158158;
+  --blue: #058dc7;       /* リンク */
+  --green: #50b432;      /* サブアクセント */
+  --cyan: #24cbe5;
+  --line: #d9d9d9;       /* 罫線 */
+  --desk: #d9d9d4;       /* ステージ外の背景 */
+}
+
+html, body {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: var(--desk);
+}
+
+body {
+  font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', 'Lato', 'Avenir Next', 'Helvetica Neue', sans-serif;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Fixed design canvas: 1920x1080. Everything inside is in px.
+   The .stage is scaled uniformly by JS to fit the viewport. */
+.stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: center center;
+  flex-shrink: 0;
+  background: var(--paper);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.22);
+}
+
+.slide {
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 1920px;
+  height: 1080px;
+  padding: 92px 116px;
+  text-align: left;
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.slide > * {
+  position: relative;
+  z-index: 1;
+}
+
+.slide.active {
+  display: flex;
+}
+
+.slide.animate-in {
+  animation: slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* バリアント: ダーク面スライド (タイトルや強調メッセージに使う) */
+.slide.dark {
+  background: var(--charcoal);
+  color: #fff;
+}
+
+.slide.dark h1,
+.slide.dark h2,
+.slide.dark .subtitle,
+.slide.dark .link,
+.slide.dark .link a {
+  color: #fff;
+  -webkit-text-fill-color: currentColor;
+}
+
+.slide.dark .accent {
+  color: var(--orange);
+  -webkit-text-fill-color: var(--orange);
+}
+
+/* バリアント: オレンジ面スライド (締め・宣伝などに使う) */
+.slide.orange {
+  background: var(--orange);
+  color: #fff;
+}
+
+.slide.orange h1,
+.slide.orange h2,
+.slide.orange .subtitle,
+.slide.orange .link,
+.slide.orange .link a {
+  color: #fff;
+  -webkit-text-fill-color: currentColor;
+}
+
+.slide.orange .link a {
+  border-bottom-color: rgba(255, 255, 255, 0.55);
+}
+
+/* バリアント: 中央寄せの大メッセージスライド */
+.slide.center {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.slide.center h2 {
+  font-size: 180px;
+  max-width: none;
+  text-align: center;
+  line-height: 1.15;
+}
+
+h1 {
+  max-width: 1320px;
+  color: var(--ink);
+  font-size: 126px;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: 0;
+}
+
+h2 {
+  max-width: 1520px;
+  color: var(--ink);
+  font-size: 104px;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: 0;
+}
+
+.subtitle {
+  max-width: 1180px;
+  color: var(--muted);
+  font-size: 38px;
+  margin-top: 28px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+/* タイトルスライドの発表者名・日付 (上に罫線を引く) */
+.slide.dark .subtitle.byline {
+  width: 1320px;
+  max-width: none;
+  padding-top: 30px;
+  border-top: 2px solid rgba(255, 255, 255, 0.78);
+}
+
+ul, ol {
+  list-style: none;
+  text-align: left;
+  max-width: 1380px;
+  color: var(--ink);
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+ul li,
+ol li {
+  position: relative;
+  padding-left: 68px;
+}
+
+ul li + li,
+ol li + li {
+  margin-top: 24px;
+}
+
+ul li::before {
+  content: "➔";
+  position: absolute;
+  left: 0;
+  top: 0.02em;
+  color: var(--orange);
+  font-weight: 900;
+}
+
+/* ラベル付き列挙: 項目に短い見出しを付けたいときは
+   <li><strong class="accent">ラベル</strong>　本文</li> とする。
+   カードグリッドや英語キッカーラベルなど、このテンプレートに無い部品は発明しない */
+
+/* 変換型リスト: main.md の `- ~~原因~~ → 対策` を
+   <ul class="transform"><li><del>原因</del><span class="to">→</span><strong>対策</strong></li></ul> で描画する。
+   通常の箇条書きと同じ ➔ マーカー・余白を保つ（ビルド1枚目の通常 <ul> と行位置がズレないように、
+   レイアウトに影響するスタイルはここに足さないこと） */
+ul.transform del {
+  color: var(--muted);
+  font-weight: 700;
+  text-decoration: line-through;
+  text-decoration-color: var(--orange);
+  text-decoration-thickness: 5px;
+}
+
+ul.transform .to {
+  color: var(--orange);
+  font-weight: 900;
+  margin: 0 20px;
+}
+
+ul.transform strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+ol {
+  counter-reset: item;
+}
+
+ol li {
+  counter-increment: item;
+}
+
+ol li::before {
+  content: counter(item) ".";
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--orange);
+  font-weight: 900;
+}
+
+.media-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 38px;
+  width: 100%;
+  margin-top: 40px;
+}
+
+.media-container img {
+  max-width: 1480px;
+  max-height: 570px;
+  object-fit: contain;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: #fff;
+  box-shadow: 0 22px 45px rgba(0, 0, 0, 0.12);
+  cursor: zoom-in;
+  transition: transform 0.2s ease;
+}
+
+.media-container.two-images img,
+.media-container.two-images video {
+  max-width: 720px;
+  max-height: 520px;
+}
+
+.media-container.three-items img,
+.media-container.three-items video {
+  max-width: 480px;
+  max-height: 480px;
+}
+
+/* 左に大きな1枚 + 右に 2x2 グリッドを並べるレイアウト */
+.media-container.split-layout {
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 28px;
+  margin-top: 28px;
+}
+
+.media-container.split-layout .split-left {
+  flex: 1 1 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.media-container.split-layout .split-left img {
+  max-width: 100%;
+  max-height: 640px;
+}
+
+.media-container.split-layout .split-right {
+  flex: 1 1 50%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 14px;
+  align-content: center;
+}
+
+.media-container.split-layout .split-right img,
+.media-container.split-layout .split-right video {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: 310px;
+  object-fit: contain;
+}
+
+.media-container video {
+  max-width: 1400px;
+  max-height: 570px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: #fff;
+  box-shadow: 0 22px 45px rgba(0, 0, 0, 0.12);
+  cursor: zoom-in;
+  transition: transform 0.2s ease;
+}
+
+.media-container img:hover,
+.media-container video:hover {
+  transform: scale(1.01);
+}
+
+/* Home for ```app embedded interactive apps. Generated app markup/canvas
+   goes inside a container with this class; size/position as needed per app. */
+.app-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 40px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: #fff;
+  box-shadow: 0 22px 45px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+}
+
+.lightbox {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.92);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  cursor: zoom-out;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.lightbox.active {
+  display: flex;
+  opacity: 1;
+}
+
+.lightbox-content {
+  width: 92vw;
+  height: 92vh;
+  object-fit: contain;
+  cursor: default;
+  box-shadow: 0 8px 60px rgba(0, 0, 0, 0.6);
+}
+
+.lightbox-close {
+  position: fixed;
+  top: 24px;
+  right: 32px;
+  width: 48px;
+  height: 48px;
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, transform 0.2s ease;
+  z-index: 1001;
+}
+
+.lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.25);
+  transform: scale(1.08);
+}
+
+table {
+  border-collapse: collapse;
+  width: 1480px;
+  max-width: 100%;
+  color: var(--ink);
+  font-size: 34px;
+  font-weight: 700;
+  margin-top: 40px;
+  background: #fff;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.1);
+}
+
+table th {
+  background: var(--charcoal);
+  color: #fff;
+  padding: 18px 26px;
+  font-weight: 900;
+}
+
+table th:first-child {
+  background: var(--orange);
+}
+
+table td {
+  padding: 17px 26px;
+  border-bottom: 1px solid var(--line);
+}
+
+table td .note {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+table tr:nth-child(even) td {
+  background: var(--paper-soft);
+}
+
+.accent {
+  color: var(--orange);
+}
+
+.accent-pink {
+  color: var(--green);
+}
+
+.highlight {
+  color: var(--orange);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+.link {
+  width: 100%;
+  max-width: 1480px;
+  color: var(--muted);
+  font-size: 24px;
+  margin-top: 32px;
+  word-break: break-all;
+}
+
+.link a {
+  color: var(--blue);
+  text-decoration: none;
+  border-bottom: 2px solid rgba(5, 141, 199, 0.25);
+}
+
+.progress {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  height: 6px;
+  background: linear-gradient(90deg, var(--orange), var(--orange-deep));
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 100;
+}
+
+.slide-number {
+  position: fixed;
+  bottom: 18px;
+  right: 24px;
+  padding: 6px 10px;
+  color: #fff;
+  background: rgba(48, 48, 48, 0.72);
+  font-size: 16px;
+  font-weight: 700;
+  z-index: 100;
+}
+
+/* ===== このデッキ固有: 数式・アプリ用の設定はここにまとめる ===== */
+:root {
+  --app-w: 1688px;        /* アプリ幅 (= 1920 - 左右 padding) */
+  --app-ctrl-h: 96px;     /* アプリ上部の操作バーの高さ */
+  --app-btn-font: 32px;
+  --app-btn-pad: 14px 34px;
+  --app-gap: 20px;
+}
+
+.math {
+  font-family: 'Times New Roman', 'STIX Two Math', 'Cambria Math', serif;
+  font-style: italic;
+  font-weight: 700;
+}
+.math .up { font-style: normal; }
+.hat { position: relative; display: inline-block; }
+.hat::after {
+  content: "^"; position: absolute; left: 0.24em; right: 0; top: -0.42em;
+  text-align: center; font-style: normal; font-size: 0.8em;
+}
+
+.big-values {
+  margin-top: 64px;
+  font-size: 112px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.big-values span + span { margin-left: 0.55em; }
+
+.app-container {
+  flex-direction: column;
+  align-items: stretch;
+  width: var(--app-w);
+  position: relative;
+}
+.app-ctrl {
+  height: var(--app-ctrl-h);
+  display: flex;
+  align-items: center;
+  gap: var(--app-gap);
+  padding: 0 32px;
+  border-bottom: 1px solid var(--line);
+  font-size: 32px;
+  font-weight: 800;
+}
+.app-ctrl .spacer { flex: 1; }
+.app-btn {
+  font: inherit;
+  font-size: var(--app-btn-font);
+  font-weight: 800;
+  padding: var(--app-btn-pad);
+  border: 3px solid var(--orange);
+  background: var(--orange);
+  color: #fff;
+  cursor: pointer;
+}
+.app-btn.sub {
+  background: #fff;
+  color: var(--orange);
+}
+.app-btn.ghost {
+  background: #fff;
+  color: var(--muted);
+  border-color: var(--line);
+}
+.app-btn.on {
+  background: var(--charcoal);
+  border-color: var(--charcoal);
+  color: #fff;
+}
+.app-btn:active { transform: translateY(2px); }
+.app-ctrl input[type=range] {
+  width: 560px;
+  accent-color: var(--orange);
+  height: 40px;
+}
+.app-ctrl .mval {
+  min-width: 190px;
+  font-variant-numeric: tabular-nums;
+}
+.app-container canvas { display: block; }
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+
+<!-- 1: タイトル -->
+<div class="slide dark" id="slide-1">
+  <h1>パラメータは<br><span class="accent">多いほど偉い</span>のか？<br><span style="display:block;margin-top:36px;font-size:56px;font-weight:700">〜統計検定1級の問題から考える「蒸留」〜</span></h1>
+  <p class="subtitle byline">2026/11/28<br>@kakira9618</p>
+</div>
+
+<!-- 2: 問題提起 -->
+<div class="slide" id="slide-2">
+  <h2>AI の「<span class="accent">蒸留</span>」</h2>
+  <ul style="margin-top:64px">
+    <li>大きいモデルの入出力が先生</li>
+    <li>小さいモデルがそれをまねて学習</li>
+  </ul>
+</div>
+
+<!-- 3 -->
+<div class="slide center" id="slide-3">
+  <h2 style="font-size:150px">速くはなる。<br>でも<span class="accent">劣化版</span>じゃない？</h2>
+</div>
+
+<!-- 4 -->
+<div class="slide dark center" id="slide-4">
+  <h2 style="font-size:150px">必ずしも Yes とは<br><span class="accent">限らない</span></h2>
+</div>
+
+<!-- 5: 題材 -->
+<div class="slide" id="slide-5">
+  <h2><span class="accent">ガチャ</span>の仕様</h2>
+  <p class="subtitle">問題設定 ― 2025年 統計数理・問1 をガチャに置き換えて</p>
+  <ul style="margin-top:56px">
+    <li>区間 [0, 1) を <span class="math">m</span> 個に分割</li>
+    <li>区間 <span class="math">j</span> の中は高さ <span class="math">θ<sub>j</sub></span> で一定</li>
+    <li><span class="math">θ<sub>j</sub></span> は<span class="accent">未知</span>パラメータ</li>
+  </ul>
+</div>
+
+<!-- 6: ガチャ app -->
+<div class="slide" id="slide-6">
+  <h2><span class="accent">ガチャ</span>を回してみよう</h2>
+  <p class="subtitle"><span class="math">m</span> = 5 は既知、<span class="math">θ<sub>j</sub></span> は未知</p>
+  <div class="app-container" id="app-gacha">
+    <div class="app-ctrl">
+      <button class="app-btn" data-act="draw">ガチャを引く</button>
+      <button class="app-btn ghost" data-act="reset">リセット</button>
+      <span class="spacer"></span>
+      <span data-role="count"></span>
+    </div>
+    <canvas></canvas>
+  </div>
+</div>
+
+<!-- 7: 結果 -->
+<div class="slide" id="slide-7">
+  <h2>こんな<span class="accent">結果</span>になった</h2>
+  <div class="big-values"><span>0.30</span><span>0.26</span><span>0.78</span><br><span>0.94</span><span>0.81</span><span>0.09</span></div>
+</div>
+
+<!-- 8 -->
+<div class="slide center" id="slide-8">
+  <h2><span class="math accent">θ</span> はどう決める？</h2>
+</div>
+
+<!-- 9: 最尤法 -->
+<div class="slide" id="slide-9">
+  <h2><span class="accent">最尤法</span></h2>
+  <p class="subtitle">今のデータが一番出やすい <span class="math">θ</span> を選ぶ</p>
+  <ul style="margin-top:56px">
+    <li>尤度 <span class="math">L</span>(<span class="math">θ</span>) = <span class="math">θ<sub>1</sub><sup>N<sub>1</sub></sup> θ<sub>2</sub><sup>N<sub>2</sub></sup></span> ⋯ <span class="math">θ<sub>m</sub><sup>N<sub>m</sub></sup></span></li>
+    <li><span class="math">N<sub>j</sub></span> は区間 <span class="math">j</span> に入った個数</li>
+    <li>制約は面積の合計 = 1</li>
+  </ul>
+</div>
+
+<!-- 10: 最尤法 app -->
+<div class="slide" id="slide-10">
+  <h2><span class="accent">最尤法</span>をアニメーションで</h2>
+  <div class="app-container" id="app-mle">
+    <div class="app-ctrl">
+      <button class="app-btn ghost" data-act="uniform">均等</button>
+      <button class="app-btn sub" data-act="random">適当</button>
+      <button class="app-btn" data-act="mle">最尤推定</button>
+      <span class="spacer"></span>
+      <span style="color:var(--muted);font-size:28px">棒はドラッグで動かせる</span>
+    </div>
+    <canvas></canvas>
+  </div>
+</div>
+
+<!-- 11: 答え -->
+<div class="slide dark center" id="slide-11">
+  <h2><span class="math"><span class="hat">θ</span><sub>j</sub></span> = <span class="math accent">m N<sub>j</sub></span> <span class="math">/ n</span></h2>
+  <p class="subtitle" style="font-size:48px;margin-top:48px">入った個数に比例させるだけ</p>
+</div>
+
+<!-- 12: m を変える app -->
+<div class="slide" id="slide-12">
+  <h2><span class="math accent">m</span> を変えてみよう</h2>
+  <div class="app-container" id="app-m">
+    <div class="app-ctrl">
+      <span class="mval" data-role="mval">m = 5</span>
+      <input type="range" min="1" max="30" step="1" value="5" data-role="slider">
+      <button class="app-btn sub" data-act="draw1">+1回</button>
+      <button class="app-btn sub" data-act="draw50">+50回</button>
+      <span class="spacer"></span>
+      <button class="app-btn ghost" data-act="truth">正解を見る</button>
+    </div>
+    <canvas></canvas>
+  </div>
+</div>
+
+<!-- 13 -->
+<div class="slide" id="slide-13">
+  <h2>小さいと<span class="accent">雑</span>、<br>大きいと<span class="accent">ノイズ</span>まで</h2>
+  <ul style="margin-top:64px">
+    <li><strong class="accent"><span class="math">m</span> 小</strong>　大まかな傾向だけ。表現力は小さい</li>
+    <li><strong class="accent"><span class="math">m</span> 大</strong>　表現力は大きい。ノイズまで覚える</li>
+  </ul>
+</div>
+
+<!-- 14 -->
+<div class="slide center" id="slide-14">
+  <h2 style="font-size:150px">ちょうどいい <span class="math accent">m</span> を<br>決める基準は？</h2>
+</div>
+
+<!-- 15: AIC -->
+<div class="slide" id="slide-15">
+  <h2><span class="accent">AIC</span></h2>
+  <p class="subtitle">小さいほど良いモデル</p>
+  <ul style="margin-top:56px">
+    <li><strong class="accent">最尤法</strong>　log <span class="math">L</span>(<span class="math">θ</span>) を最大化</li>
+    <li><strong class="accent">AIC</strong>　−2 log <span class="math">L</span>(<span class="math"><span class="hat">θ</span></span>) + 2(<span class="math">m</span> − 1) を最小化</li>
+  </ul>
+</div>
+
+<!-- 16: AIC (ビルド) -->
+<div class="slide build" id="slide-16">
+  <h2><span class="accent">AIC</span></h2>
+  <p class="subtitle">小さいほど良いモデル</p>
+  <ul style="margin-top:56px">
+    <li><strong class="accent">最尤法</strong>　log <span class="math">L</span>(<span class="math">θ</span>) を最大化</li>
+    <li><strong class="accent">AIC</strong>　−2 log <span class="math">L</span>(<span class="math"><span class="hat">θ</span></span>) <span class="accent">+ 2(<span class="math">m</span> − 1)</span> を最小化</li>
+    <li><strong class="accent">罰則</strong>　パラメータ数 <span class="math">m</span> − 1 が増えるほど不利</li>
+  </ul>
+</div>
+
+<!-- 17: AIC app -->
+<div class="slide" id="slide-17">
+  <h2><span class="accent">AIC</span> で <span class="math">m</span> を選ぶ</h2>
+  <div class="app-container" id="app-aic">
+    <div class="app-ctrl">
+      <button class="app-btn on" data-act="seed">問題の6点</button>
+      <button class="app-btn ghost" data-act="gacha">ガチャのデータ</button>
+      <button class="app-btn sub" data-act="draw50">+50回</button>
+      <span class="spacer"></span>
+      <span data-role="best"></span>
+    </div>
+    <canvas></canvas>
+  </div>
+</div>
+
+<!-- 18 -->
+<div class="slide dark center" id="slide-18">
+  <h2 style="font-size:150px">パラメータは<br><span class="accent">多いほど偉い</span>、<br>わけじゃない</h2>
+</div>
+
+<!-- 19: 蒸留に戻る -->
+<div class="slide" id="slide-19">
+  <h2><span class="accent">蒸留</span>に戻ると</h2>
+  <ul class="transform" style="margin-top:64px">
+    <li>小さいモデル = 劣化版<span class="to" style="visibility:hidden">→</span><br><strong style="visibility:hidden">ノイズが減って大まかな傾向をつかむ</strong></li>
+    <li>計算が速いだけ<span class="to" style="visibility:hidden">→</span><br><strong style="visibility:hidden">速くて、理解の通った出力の可能性がある</strong></li>
+  </ul>
+</div>
+
+<!-- 20: ビルド -->
+<div class="slide build" id="slide-20">
+  <h2><span class="accent">蒸留</span>に戻ると</h2>
+  <ul class="transform" style="margin-top:64px">
+    <li><del>小さいモデル = 劣化版</del><span class="to">→</span><br><strong>ノイズが減って大まかな傾向をつかむ</strong></li>
+    <li><del>計算が速いだけ</del><span class="to">→</span><br><strong>速くて、理解の通った出力の可能性がある</strong></li>
+  </ul>
+</div>
+
+<!-- 21: クロージング -->
+<div class="slide orange center" id="slide-21">
+  <h2 style="font-size:150px">小さいモデルは<br>劣化版とは限らない</h2>
+</div>
+
+</div>
+
+<div class="progress" id="progress"></div>
+<div class="slide-number" id="slide-number"></div>
+
+<div class="lightbox" id="lightbox">
+  <button class="lightbox-close" id="lightbox-close" aria-label="閉じる">×</button>
+  <div id="lightbox-body"></div>
+</div>
+
+<script>
+const CANVAS_W = 1920;
+const CANVAS_H = 1080;
+const stage = document.getElementById('stage');
+
+function fitStage() {
+  const scale = Math.min(window.innerWidth / CANVAS_W, window.innerHeight / CANVAS_H);
+  stage.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', fitStage);
+fitStage();
+
+const slides = document.querySelectorAll('.slide');
+let current = 0;
+const total = slides.length;
+
+function showSlide(index) {
+  slides.forEach(s => {
+    s.classList.remove('active', 'animate-in');
+  });
+  slides[index].classList.add('active');
+  // build スライド（前のスライドのコピー + 差分）は遷移アニメーションを外し、
+  // めくった瞬間に差分がその場で現れたように見せる
+  if (!slides[index].classList.contains('build')) {
+    void slides[index].offsetWidth;
+    slides[index].classList.add('animate-in');
+  }
+
+  document.getElementById('progress').style.width = ((index + 1) / total * 100) + '%';
+  document.getElementById('slide-number').textContent = (index + 1) + ' / ' + total;
+}
+
+function next() {
+  if (current < total - 1) {
+    current++;
+    showSlide(current);
+  }
+}
+
+function prev() {
+  if (current > 0) {
+    current--;
+    showSlide(current);
+  }
+}
+
+let numberBuffer = '';
+let numberTimer = null;
+
+function commitNumberJump() {
+  const num = parseInt(numberBuffer, 10);
+  numberBuffer = '';
+  numberTimer = null;
+  if (!isNaN(num) && num >= 1 && num <= total) {
+    current = num - 1;
+    showSlide(current);
+  }
+}
+
+const lightbox = document.getElementById('lightbox');
+const lightboxBody = document.getElementById('lightbox-body');
+const lightboxClose = document.getElementById('lightbox-close');
+
+function openLightbox(srcEl) {
+  lightboxBody.innerHTML = '';
+  let clone;
+  if (srcEl.tagName === 'VIDEO') {
+    clone = document.createElement('video');
+    clone.src = srcEl.currentSrc || srcEl.src;
+    clone.autoplay = true;
+    clone.loop = true;
+    clone.muted = true;
+    clone.playsInline = true;
+    clone.controls = true;
+  } else {
+    clone = document.createElement('img');
+    clone.src = srcEl.src;
+    clone.alt = srcEl.alt || '';
+  }
+  clone.className = 'lightbox-content';
+  if (srcEl.tagName !== 'VIDEO') {
+    clone.style.cursor = 'zoom-out';
+    clone.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeLightbox();
+    });
+  }
+  lightboxBody.appendChild(clone);
+  lightbox.classList.add('active');
+}
+
+function closeLightbox() {
+  lightbox.classList.remove('active');
+  lightboxBody.innerHTML = '';
+}
+
+document.querySelectorAll('.media-container img, .media-container video').forEach(el => {
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openLightbox(el);
+  });
+});
+
+lightbox.addEventListener('click', (e) => {
+  if (e.target === lightbox || e.target === lightboxBody) {
+    closeLightbox();
+  }
+});
+
+lightboxClose.addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeLightbox();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (lightbox.classList.contains('active')) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeLightbox();
+    }
+    return;
+  }
+  if (e.key === 'Enter' || e.key === 'ArrowRight' || e.key === ' ') {
+    e.preventDefault();
+    next();
+  } else if (e.key === 'ArrowLeft' || e.key === 'Backspace') {
+    e.preventDefault();
+    prev();
+  } else if (/^[0-9]$/.test(e.key)) {
+    e.preventDefault();
+    numberBuffer += e.key;
+    if (numberTimer) clearTimeout(numberTimer);
+    if (numberBuffer.length >= 2) {
+      commitNumberJump();
+    } else {
+      const d = parseInt(numberBuffer, 10);
+      const couldExtend = d >= 1 && d * 10 <= total;
+      if (couldExtend) {
+        numberTimer = setTimeout(commitNumberJump, 500);
+      } else {
+        commitNumberJump();
+      }
+    }
+  }
+});
+
+document.addEventListener('click', (e) => {
+  if (lightbox.classList.contains('active')) return;
+  if (e.clientX < window.innerWidth * 0.3) {
+    prev();
+  } else {
+    next();
+  }
+});
+
+
+/* ===================== 埋め込みアプリ ===================== */
+/* 見た目の調整値はここにまとめる */
+const APP_CFG = {
+  DPR: 2,                       // キャンバスの解像度倍率
+  W: 1688,                      // アプリ幅
+  H_GACHA: 540,                 // 各アプリのキャンバス高さ（操作バーは別）
+  H_MLE: 600,
+  H_M: 600,
+  H_AIC: 600,
+  PLOT: { l: 120, r: 70, t: 120, b: 92 },   // プロット領域の余白
+  DOT_R: 14,                    // ガチャの点の半径
+  FALL_MS: 650,                 // 点が落ちるアニメーション
+  MORPH_MS: 800,                // 棒の高さアニメーション
+  FONT: "'Hiragino Kaku Gothic ProN','Hiragino Sans','Noto Sans JP',sans-serif",
+  MATH: "'Times New Roman','STIX Two Math',serif",
+  C: {
+    ink: '#242424', muted: '#515151', line: '#d9d9d9', grid: '#eeeeee',
+    orange: '#f46524', orangeFill: 'rgba(244,101,36,0.22)', charcoal: '#303030',
+  },
+};
+
+/* ---- ガチャ本体（全アプリで共有） ---- */
+const GACHA = (() => {
+  const SEED = [0.30, 0.26, 0.78, 0.94, 0.81, 0.09];   // 問題文のデータ（最初の6回で出す）
+  const TRUE_THETA = [0.9, 1.4, 0.4, 0.9, 1.4];          // 真の θ（m=5、合計 5 = 面積1）
+  const points = [];
+  const subs = [];
+  function sample() {
+    let u = Math.random() * TRUE_THETA.reduce((a, b) => a + b, 0);
+    for (let j = 0; j < TRUE_THETA.length; j++) {
+      if (u < TRUE_THETA[j]) return (j + Math.random()) / TRUE_THETA.length;
+      u -= TRUE_THETA[j];
+    }
+    return Math.random();
+  }
+  function next() {
+    if (points.length < SEED.length) return SEED[points.length];
+    return Math.min(0.99, Math.round(sample() * 100) / 100);
+  }
+  return {
+    SEED, TRUE_THETA, points,
+    draw(k = 1) { for (let i = 0; i < k; i++) points.push(next()); subs.forEach(f => f()); },
+    reset() { points.length = 0; subs.forEach(f => f()); },
+    ensure(k) { if (points.length < k) this.draw(k - points.length); },
+    subscribe(f) { subs.push(f); },
+  };
+})();
+
+/* ---- 共通ヘルパー ---- */
+const binOf = (x, m) => Math.min(m - 1, Math.floor(x * m + 1e-9));
+function counts(xs, m) { const N = new Array(m).fill(0); xs.forEach(x => N[binOf(x, m)]++); return N; }
+function mleTheta(xs, m) { const n = xs.length; return counts(xs, m).map(c => n ? m * c / n : 1); }
+function logLik(xs, m) {
+  const n = xs.length; let s = 0;
+  counts(xs, m).forEach(c => { if (c > 0) s += c * Math.log(m * c / n); });
+  return s;
+}
+const aic = (xs, m) => -2 * logLik(xs, m) + 2 * (m - 1);
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const fmt = (v, d = 2) => v.toFixed(d);
+
+function setupCanvas(canvas, w, h) {
+  canvas.width = w * APP_CFG.DPR; canvas.height = h * APP_CFG.DPR;
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(APP_CFG.DPR, 0, 0, APP_CFG.DPR, 0, 0);
+  return ctx;
+}
+// スライド送りに干渉しないようにする
+function isolate(el) {
+  ['click', 'mousedown', 'pointerdown', 'mouseup', 'pointerup', 'touchstart', 'dblclick']
+    .forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
+  el.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' && /^Arrow/.test(e.key)) e.stopPropagation();
+  });
+  el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => b.blur()));
+}
+// 所属スライドが active になったら呼ぶ
+function onActive(el, fn) {
+  const slide = el.closest('.slide');
+  new MutationObserver(() => { if (slide.classList.contains('active')) fn(); })
+    .observe(slide, { attributes: true, attributeFilter: ['class'] });
+}
+const isActive = el => el.closest('.slide').classList.contains('active');
+
+// 横軸 0〜1 の共通の座標系
+function xAxis(w, h) {
+  const P = APP_CFG.PLOT;
+  return { x0: P.l, x1: w - P.r, y0: h - P.b, top: P.t, X: v => P.l + v * (w - P.l - P.r) };
+}
+function drawXAxis(ctx, A, m, opts = {}) {
+  const C = APP_CFG.C;
+  // 区切り線
+  ctx.save();
+  ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+  for (let j = 1; j < m; j++) {
+    const x = A.X(j / m);
+    ctx.beginPath(); ctx.moveTo(x, opts.dividerTop ?? A.top); ctx.lineTo(x, A.y0); ctx.stroke();
+  }
+  ctx.restore();
+  // 軸
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(A.x0, A.y0); ctx.lineTo(A.x1, A.y0); ctx.stroke();
+  ctx.fillStyle = C.muted; ctx.font = `700 28px ${APP_CFG.FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const step = opts.tickStep || 0.2;
+  for (let v = 0; v <= 1.0001; v += step) {
+    const x = A.X(v);
+    ctx.fillRect(x - 1.5, A.y0, 3, 12);
+    ctx.fillText(v.toFixed(1), x, A.y0 + 22);
+  }
+}
+function niceStep(range, target = 5) {
+  const raw = range / target, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const r = raw / p;
+  return (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * p;
+}
+
+/* ===== アプリ1: ガチャを引く ===== */
+(() => {
+  const root = document.getElementById('app-gacha');
+  const canvas = root.querySelector('canvas');
+  const W = APP_CFG.W, H = APP_CFG.H_GACHA, M = 5, C = APP_CFG.C, R = APP_CFG.DOT_R;
+  const ctx = setupCanvas(canvas, W, H);
+  const A = xAxis(W, H);
+  const countEl = root.querySelector('[data-role=count]');
+  let fallStart = 0, animating = false;
+
+  function levels(xs) {
+    // 近い点は上に積む
+    const lv = [];
+    xs.forEach((x, i) => {
+      const used = new Set();
+      for (let k = 0; k < i; k++) if (Math.abs(A.X(xs[k]) - A.X(x)) < 2 * R) used.add(lv[k]);
+      let l = 0; while (used.has(l)) l++;
+      lv.push(l);
+    });
+    return lv;
+  }
+  function draw(now) {
+    const xs = GACHA.points, n = xs.length;
+    ctx.clearRect(0, 0, W, H);
+    drawXAxis(ctx, A, M, { dividerTop: 70 });
+    // 区間ラベルと個数
+    const N = counts(xs, M);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (let j = 0; j < M; j++) {
+      const cx = A.X((j + 0.5) / M);
+      ctx.fillStyle = C.muted; ctx.font = `italic 700 30px ${APP_CFG.MATH}`;
+      ctx.fillText(`N${String.fromCharCode(0x2081 + j)} =`, cx - 24, 56);
+      ctx.fillStyle = C.orange; ctx.font = `800 44px ${APP_CFG.FONT}`;
+      ctx.fillText(String(N[j]), cx + 40, 58);
+    }
+    // 点
+    const lv = levels(xs);
+    const maxLv = Math.max(0, ...lv);
+    const avail = A.y0 - 90 - R;
+    const gap = Math.min(2 * R + 4, maxLv ? avail / maxLv : 2 * R + 4);
+    xs.forEach((x, i) => {
+      let y = A.y0 - R - 4 - lv[i] * gap;
+      const latest = i === n - 1;
+      if (latest && animating) {
+        const t = Math.min(1, (now - fallStart) / APP_CFG.FALL_MS);
+        y = 40 + (y - 40) * easeOut(t);
+      }
+      ctx.beginPath(); ctx.arc(A.X(x), y, R, 0, Math.PI * 2);
+      ctx.fillStyle = latest ? C.orange : C.charcoal; ctx.fill();
+    });
+    // 最新の値
+    if (n) {
+      const x = xs[n - 1];
+      countEl.innerHTML = `${n} 回目 <span style="color:${C.orange};font-size:44px;margin-left:12px">${x.toFixed(2)}</span>`;
+    } else {
+      countEl.textContent = '';
+      ctx.fillStyle = C.muted; ctx.font = `700 40px ${APP_CFG.FONT}`; ctx.textAlign = 'center';
+      ctx.fillText('ボタンを押すと 0〜1 の数が1個出る', W / 2, A.y0 - 140);
+    }
+  }
+  function loop(now) {
+    draw(now);
+    if (animating && now - fallStart < APP_CFG.FALL_MS && isActive(root)) requestAnimationFrame(loop);
+    else { animating = false; draw(now); }
+  }
+  root.querySelector('[data-act=draw]').addEventListener('click', () => {
+    GACHA.draw(1);
+    fallStart = performance.now(); animating = true; requestAnimationFrame(loop);
+  });
+  root.querySelector('[data-act=reset]').addEventListener('click', () => GACHA.reset());
+  GACHA.subscribe(() => { if (!animating) draw(performance.now()); });
+  onActive(root, () => draw(performance.now()));
+  isolate(root);
+  draw(0);
+})();
+
+/* ===== アプリ2: 最尤法（棒をドラッグ、尤度を表示） ===== */
+(() => {
+  const root = document.getElementById('app-mle');
+  const canvas = root.querySelector('canvas');
+  const W = APP_CFG.W, H = APP_CFG.H_MLE, M = 5, C = APP_CFG.C, YMAX = 3.2, HMAX = 3.0;
+  const ctx = setupCanvas(canvas, W, H);
+  const A = xAxis(W, H);
+  A.top = 190;
+  const scaleY = (A.y0 - A.top) / YMAX;
+  const xs = GACHA.SEED;
+  const MLE = mleTheta(xs, M);
+  let theta = new Array(M).fill(1);
+  let anim = null, dragJ = -1;
+
+  const lik = th => xs.reduce((p, x) => p * th[binOf(x, M)], 1);
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    // 目盛
+    ctx.font = `700 26px ${APP_CFG.FONT}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let v = 0; v <= HMAX + 1e-9; v += 1) {
+      const y = A.y0 - v * scaleY;
+      ctx.strokeStyle = C.grid; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(A.x0, y); ctx.lineTo(A.x1, y); ctx.stroke();
+      ctx.fillStyle = C.muted; ctx.fillText(String(v), A.x0 - 20, y);
+    }
+    // 棒
+    for (let j = 0; j < M; j++) {
+      const xa = A.X(j / M), xb = A.X((j + 1) / M), y = A.y0 - theta[j] * scaleY;
+      ctx.fillStyle = C.orangeFill; ctx.fillRect(xa, y, xb - xa, A.y0 - y);
+      ctx.fillStyle = C.orange; ctx.fillRect(xa, y - 3, xb - xa, 6);
+      ctx.font = `800 34px ${APP_CFG.FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(fmt(theta[j]), (xa + xb) / 2, y - 12);
+    }
+    drawXAxis(ctx, A, M, { dividerTop: A.top });
+    // 各点から棒の上まで（= その点の出やすさ）
+    xs.forEach(x => {
+      const px = A.X(x), top = A.y0 - theta[binOf(x, M)] * scaleY;
+      ctx.strokeStyle = C.charcoal; ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.moveTo(px, A.y0 - 14); ctx.lineTo(px, top); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(px, top, 9, 0, Math.PI * 2); ctx.fillStyle = C.charcoal; ctx.fill();
+      ctx.beginPath(); ctx.arc(px, A.y0 - 14, 13, 0, Math.PI * 2); ctx.fillStyle = C.charcoal; ctx.fill();
+    });
+    // 尤度の式
+    const L = lik(theta), Lmax = lik(MLE);
+    const factors = xs.map(x => fmt(theta[binOf(x, M)])).join(' × ');
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = C.muted; ctx.font = `700 30px ${APP_CFG.FONT}`;
+    ctx.fillText('L(θ) = 6点それぞれの θ の掛け算', A.x0, 56);
+    ctx.fillStyle = C.ink; ctx.font = `700 40px ${APP_CFG.FONT}`;
+    ctx.fillText(factors + '  =', A.x0, 124);
+    const fw = ctx.measureText(factors + '  =  ').width;
+    ctx.fillStyle = C.orange; ctx.font = `900 64px ${APP_CFG.FONT}`;
+    ctx.fillText(fmt(L), A.x0 + fw, 128);
+    if (Math.abs(L - Lmax) < 1e-3) {
+      const lw = ctx.measureText(fmt(L) + ' ').width;
+      ctx.fillStyle = C.charcoal; ctx.fillRect(A.x0 + fw + lw + 6, 78, 140, 58);
+      ctx.fillStyle = '#fff'; ctx.font = `800 36px ${APP_CFG.FONT}`;
+      ctx.fillText('最大', A.x0 + fw + lw + 40, 120);
+    }
+  }
+  function morphTo(target) {
+    const from = theta.slice(), t0 = performance.now();
+    anim = now => {
+      const t = Math.min(1, (now - t0) / APP_CFG.MORPH_MS), e = easeOut(t);
+      theta = from.map((v, j) => v + (target[j] - v) * e);
+      draw();
+      if (t < 1 && isActive(root)) requestAnimationFrame(anim); else { theta = target.slice(); draw(); anim = null; }
+    };
+    requestAnimationFrame(anim);
+  }
+  // 面積1を保ちながら棒 j の高さを h にする
+  function setHeight(j, h) {
+    h = Math.max(0, Math.min(HMAX, h));
+    const rest = M - h, S = theta.reduce((a, v, k) => k === j ? a : a + v, 0);
+    theta = theta.map((v, k) => k === j ? h : (S > 1e-9 ? v * rest / S : rest / (M - 1)));
+    draw();
+  }
+  function randomTheta() {
+    const r = Array.from({ length: M }, () => 0.3 + Math.random());
+    const s = r.reduce((a, b) => a + b, 0);
+    return r.map(v => v * M / s);
+  }
+  const toLocal = e => {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+  };
+  canvas.style.cursor = 'ns-resize';
+  canvas.addEventListener('pointerdown', e => {
+    const p = toLocal(e);
+    if (p.x < A.x0 || p.x > A.x1) return;
+    dragJ = binOf((p.x - A.x0) / (A.x1 - A.x0), M);
+    canvas.setPointerCapture(e.pointerId);
+    setHeight(dragJ, (A.y0 - p.y) / scaleY);
+  });
+  canvas.addEventListener('pointermove', e => { if (dragJ >= 0) setHeight(dragJ, (A.y0 - toLocal(e).y) / scaleY); });
+  canvas.addEventListener('pointerup', () => { dragJ = -1; });
+  root.querySelector('[data-act=uniform]').addEventListener('click', () => morphTo(new Array(M).fill(1)));
+  root.querySelector('[data-act=random]').addEventListener('click', () => morphTo(randomTheta()));
+  root.querySelector('[data-act=mle]').addEventListener('click', () => morphTo(MLE));
+  onActive(root, draw);
+  isolate(root);
+  draw();
+})();
+
+/* ===== アプリ3: m を変える ===== */
+(() => {
+  const root = document.getElementById('app-m');
+  const canvas = root.querySelector('canvas');
+  const W = APP_CFG.W, H = APP_CFG.H_M, C = APP_CFG.C;
+  const ctx = setupCanvas(canvas, W, H);
+  const A = xAxis(W, H);
+  A.top = 80;
+  const slider = root.querySelector('[data-role=slider]');
+  const mval = root.querySelector('[data-role=mval]');
+  const truthBtn = root.querySelector('[data-act=truth]');
+  let showTruth = false;
+
+  function draw() {
+    const m = +slider.value, xs = GACHA.points, n = xs.length;
+    mval.innerHTML = `<span class="math">m</span> = ${m}`;
+    const th = mleTheta(xs, m);
+    const T = GACHA.TRUE_THETA;
+    const ymax0 = Math.max(2, ...th, ...(showTruth ? T : [0]));
+    const step = niceStep(ymax0, 4), ymax = Math.ceil(ymax0 / step) * step;
+    const sy = (A.y0 - A.top) / ymax;
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = `700 26px ${APP_CFG.FONT}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let v = 0; v <= ymax + 1e-9; v += step) {
+      const y = A.y0 - v * sy;
+      ctx.strokeStyle = C.grid; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(A.x0, y); ctx.lineTo(A.x1, y); ctx.stroke();
+      ctx.fillStyle = C.muted; ctx.fillText(String(+v.toFixed(2)), A.x0 - 20, y);
+    }
+    for (let j = 0; j < m; j++) {
+      const xa = A.X(j / m), xb = A.X((j + 1) / m), y = A.y0 - th[j] * sy;
+      ctx.fillStyle = C.orangeFill; ctx.fillRect(xa, y, xb - xa, A.y0 - y);
+      ctx.fillStyle = C.orange; ctx.fillRect(xa, y - 3, xb - xa, 6);
+    }
+    if (showTruth) {
+      ctx.strokeStyle = C.charcoal; ctx.lineWidth = 5; ctx.setLineDash([16, 10]);
+      ctx.beginPath();
+      T.forEach((t, j) => {
+        const y = A.y0 - t * sy;
+        if (j === 0) ctx.moveTo(A.X(0), y); else ctx.lineTo(A.X(j / T.length), y);
+        ctx.lineTo(A.X((j + 1) / T.length), y);
+      });
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    drawXAxis(ctx, A, 1);
+    // データ（ラグ）
+    ctx.fillStyle = 'rgba(48,48,48,0.55)';
+    xs.forEach(x => ctx.fillRect(A.X(x) - 2, A.y0 - 26, 4, 22));
+    // 情報
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = C.muted; ctx.font = `700 30px ${APP_CFG.FONT}`;
+    ctx.fillText(`データ ${n} 個　パラメータ数 ${m - 1}`, A.x0, 48);
+    if (showTruth) {
+      ctx.textAlign = 'right'; ctx.fillStyle = C.charcoal;
+      ctx.fillText('破線 = 真の分布（m = 5）', A.x1, 48);
+    }
+  }
+  slider.addEventListener('input', draw);
+  root.querySelector('[data-act=draw1]').addEventListener('click', () => GACHA.draw(1));
+  root.querySelector('[data-act=draw50]').addEventListener('click', () => GACHA.draw(50));
+  truthBtn.addEventListener('click', () => {
+    showTruth = !showTruth; truthBtn.classList.toggle('on', showTruth); draw();
+  });
+  GACHA.subscribe(() => { if (isActive(root)) draw(); });
+  onActive(root, () => { GACHA.ensure(GACHA.SEED.length); draw(); });
+  isolate(root);
+  draw();
+})();
+
+/* ===== アプリ4: AIC で m を選ぶ ===== */
+(() => {
+  const root = document.getElementById('app-aic');
+  const canvas = root.querySelector('canvas');
+  const W = APP_CFG.W, H = APP_CFG.H_AIC, C = APP_CFG.C;
+  const ctx = setupCanvas(canvas, W, H);
+  const P = { l: 130, r: 70, t: 100, b: 92 };
+  const bestEl = root.querySelector('[data-role=best]');
+  const bSeed = root.querySelector('[data-act=seed]'), bGacha = root.querySelector('[data-act=gacha]');
+  let mode = 'seed';
+
+  function draw() {
+    const xs = mode === 'seed' ? GACHA.SEED : GACHA.points;
+    const MMAX = mode === 'seed' ? 10 : 20;
+    const ms = Array.from({ length: MMAX }, (_, i) => i + 1);
+    const fit = ms.map(m => -2 * logLik(xs, m)), pen = ms.map(m => 2 * (m - 1));
+    const A = ms.map((m, i) => fit[i] + pen[i]);
+    let best = 0; A.forEach((v, i) => { if (v < A[best] - 1e-12) best = i; });
+    const all = [...fit, ...pen, ...A];
+    let lo = Math.min(...all), hi = Math.max(...all);
+    const step = niceStep(hi - lo, 5);
+    lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const X = m => P.l + (m - 1) / (MMAX - 1) * (W - P.l - P.r);
+    const Y = v => H - P.b - (v - lo) / (hi - lo) * (H - P.t - P.b);
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = `700 26px ${APP_CFG.FONT}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let v = lo; v <= hi + 1e-9; v += step) {
+      ctx.strokeStyle = Math.abs(v) < 1e-9 ? C.line : C.grid; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(P.l, Y(v)); ctx.lineTo(W - P.r, Y(v)); ctx.stroke();
+      ctx.fillStyle = C.muted; ctx.fillText(String(+v.toFixed(1)), P.l - 20, Y(v));
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ms.forEach(m => { ctx.fillStyle = m === best + 1 ? C.orange : C.muted; ctx.fillText(String(m), X(m), H - P.b + 18); });
+    ctx.font = `italic 700 32px ${APP_CFG.MATH}`; ctx.fillStyle = C.ink; ctx.textAlign = 'right';
+    ctx.textAlign = 'left'; ctx.fillText('m', W - P.r + 30, H - P.b - 44);
+
+    const line = (vals, color, width, dash, dots) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+      ctx.beginPath(); vals.forEach((v, i) => i ? ctx.lineTo(X(i + 1), Y(v)) : ctx.moveTo(X(1), Y(v))); ctx.stroke();
+      ctx.setLineDash([]);
+      if (dots) vals.forEach((v, i) => { ctx.beginPath(); ctx.arc(X(i + 1), Y(v), dots, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); });
+    };
+    line(fit, '#9a9a9a', 4, [], 6);
+    line(pen, C.charcoal, 4, [14, 10], 0);
+    line(A, C.orange, 7, [], 9);
+    // 最小
+    ctx.beginPath(); ctx.arc(X(best + 1), Y(A[best]), 22, 0, Math.PI * 2);
+    ctx.strokeStyle = C.orange; ctx.lineWidth = 5; ctx.stroke();
+    // 値ラベル（問題の6点のときは m=2,3,4 を表示）
+    ctx.font = `800 28px ${APP_CFG.FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    const labelMs = mode === 'seed' ? [2, 3, 4] : [best + 1];
+    labelMs.forEach(m => {
+      ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round';
+      ctx.strokeText(fmt(A[m - 1]), X(m), Y(A[m - 1]) - 28);
+      ctx.fillStyle = C.orange; ctx.fillText(fmt(A[m - 1]), X(m), Y(A[m - 1]) - 28);
+    });
+    // 凡例
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `700 30px ${APP_CFG.FONT}`;
+    const legend = [['AIC', C.orange, 7, []], ['ズレ −2 log L', '#9a9a9a', 4, []], ['罰則 2(m−1)', C.charcoal, 4, [14, 10]]];
+    let lx = P.l;
+    legend.forEach(([t, c, w, d]) => {
+      ctx.strokeStyle = c; ctx.lineWidth = w; ctx.setLineDash(d);
+      ctx.beginPath(); ctx.moveTo(lx, 46); ctx.lineTo(lx + 60, 46); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = C.ink; ctx.fillText(t, lx + 76, 46);
+      lx += 76 + ctx.measureText(t).width + 56;
+    });
+    bestEl.innerHTML = `データ ${xs.length} 個　AIC 最小 <span style="color:${C.orange};font-size:46px;margin-left:10px"><span class="math">m</span> = ${best + 1}</span>`;
+  }
+  function setMode(m) {
+    mode = m;
+    bSeed.className = 'app-btn ' + (m === 'seed' ? 'on' : 'ghost');
+    bGacha.className = 'app-btn ' + (m === 'gacha' ? 'on' : 'ghost');
+    if (m === 'gacha') GACHA.ensure(GACHA.SEED.length);
+    draw();
+  }
+  bSeed.addEventListener('click', () => setMode('seed'));
+  bGacha.addEventListener('click', () => setMode('gacha'));
+  root.querySelector('[data-act=draw50]').addEventListener('click', () => { GACHA.draw(50); setMode('gacha'); });
+  GACHA.subscribe(() => { if (isActive(root) && mode === 'gacha') draw(); });
+  onActive(root, draw);
+  isolate(root);
+  draw();
+})();
+
+showSlide(0);
+</script>
+</body>
+</html>
